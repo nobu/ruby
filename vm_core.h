@@ -570,9 +570,11 @@ union rb_iseq_param_word {
 STATIC_ASSERT(sizeof_iseq_param_word, sizeof(union rb_iseq_param_word) == sizeof(uint64_t));
 
 struct rb_iseq_constant_body {
-    unsigned int iseq_size;
-    unsigned int stack_max; /* for stack overflow check */
+    /* Fields read when pushing a frame for this iseq come first, so that a
+     * call touches a single cache line of the body. */
     VALUE *iseq_encoded; /* preceded by the `opt_table`, see iseq_param_opt_table() */
+    unsigned int stack_max; /* for stack overflow check */
+    unsigned int local_table_size;
 
     /**
      * parameter information
@@ -599,6 +601,19 @@ struct rb_iseq_constant_body {
 
     union rb_iseq_param_word param;
 
+    const ID *local_table;		/* must free */
+
+#if USE_YJIT || USE_ZJIT
+    // Function pointer for JIT code on jit_exec()
+    rb_jit_func_t jit_entry;
+    // Number of calls on jit_exec()
+    unsigned int jit_entry_calls;
+    // Number of calls on jit_exec_exception()
+    unsigned int jit_exception_calls;
+#endif
+
+    /* End of the fields read when pushing a frame. */
+
     rb_iseq_location_t location;
 
     union {
@@ -606,8 +621,6 @@ struct rb_iseq_constant_body {
         const uint8_t *node_ids;           /* insns_info_packed, must be freed */
         uint8_t bytes[sizeof(void *)];     /* indexed by node_ids_inline_size */
     } insns_info;
-
-    const ID *local_table;		/* must free */
 
     union {
         uint8_t *list;
@@ -626,7 +639,7 @@ struct rb_iseq_constant_body {
 
     struct rb_iseq_variable *variable;
 
-    unsigned int local_table_size;
+    unsigned int iseq_size;
     unsigned int ic_size;     // Number of IC caches
     unsigned int ivc_size;    // Number of IVC caches
     unsigned int icvarc_size; // Number of ICVARC caches
@@ -651,12 +664,6 @@ struct rb_iseq_constant_body {
     struct rb_id_table *outer_variables;
 
 #if USE_YJIT || USE_ZJIT
-    // Number of calls on jit_exec()
-    unsigned int jit_entry_calls;
-    // Number of calls on jit_exec_exception()
-    unsigned int jit_exception_calls;
-    // Function pointer for JIT code on jit_exec()
-    rb_jit_func_t jit_entry;
     // Function pointer for JIT code on jit_exec_exception()
     rb_jit_func_t jit_exception;
     void *jit_payload;
