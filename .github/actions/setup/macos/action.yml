@@ -2,7 +2,12 @@ name: Setup macOS environment
 description: >-
   Installs necessary packages via Homebrew.
 
-inputs: {} # nothing?
+inputs:
+  libraries:
+    required: false
+    default: ''
+    description: >-
+      Libraries to be installed additionally.
 
 outputs: {} # nothing?
 
@@ -15,7 +20,9 @@ runs:
       run: |
         brew uninstall bicep
         brew untap aws/tap azure/bicep
-        brew install --quiet jemalloc gmp libffi openssl@3 zlib autoconf automake libtool
+        brew install --quiet ${install_libraries} gmp libffi openssl@3 zlib autoconf automake libtool
+      env:
+        install_libraries: ${{ inputs.libraries }}
 
     - name: Set ENV
       shell: bash
